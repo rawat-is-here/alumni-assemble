@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("databaseurl")
+}
+
+enum user_daayitwa {
+  student
+  guzrahuastudent
+  admin
+}
+
+enum verify {
+  unverified
+  pending
+  verified
+  rejected
+}
+
+enum available_yesorno {
+  open
+  busy
+  gone
+}
+
+enum requesttype {
+  referral
+  resume
+  mock
+  advice
+}
+
+enum requeststatus {
+  pending
+  accepted
+  declined
+  expired
+  blocked
+}
+
+enum reportkahaal {
+  open
+  reviewd
+  resolved
+  dismissed
+}
+
+model user {
+  id                     String               @id @default(uuid())
+  name                   String
+  rollNo                 String?              @unique
+  batch                  Int?
+  branch                 String?
+  collegeEmail           String?              @unique
+  personalEmail          String?              @unique
+  phone                  String?              @unique
+  googleId               String?              @unique
+  linkedinId             String?              @unique
+  role                   user_daayitwa        @default(student)
+  verificationStatus     verify               @default(unverified)
+  isSuspended            Boolean              @default(false)
+  graduationCheckoutDone Boolean              @default(false)
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+  alumniProfile          alumni_profile?
+  submissions            submission_onboard[] @relation("UserSubmissions")
+  reviewedSubmissions    submission_onboard[] @relation("AdminReviewedSubmissions")
+  sentRequests           request[]            @relation("StudentSentRequests")
+  receivedRequests       request[]            @relation("AlumnusReceivedRequests")
+  messages               message_hist[]
+  reportsFiled           report[]             @relation("ReporterReports")
+  reportsReceived        report[]             @relation("ReportedUserReports")
+  reportsResolved        report[]             @relation("AdminResolvedReports")
+  activities             activity[]
+
+  @@index([batch])
+  @@index([role, verificationStatus])
+}
+
+model recordimp {
+  id         String   @id @default(uuid())
+  rollNo     String   @unique
+  name       String
+  batch      Int
+  branch     String
+  cmail      String?
+  cphone     String?
+  multipleid String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([batch])
+  @@index([multipleid])
+}
+
+model submission_onboard {
+  id              String    @id @default(uuid())
+  userId          String
+  dockey          String
+  linkedinurl     String
+  aijson          Json?
+  status          verify    @default(pending)
+  rejectionReason String?
+  reviewd         String?
+  reviewedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  user            user      @relation("UserSubmissions", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer        user?     @relation("AdminReviewedSubmissions", fields: [reviewd], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model alumni_profile {
+  id                   String            @id @default(uuid())
+  userId               String            @unique
+  company              String?
+  role                 String?
+  city                 String?
+  higherStudies        String?
+  linkedinUrl          String?
+  openToReferrals      Boolean           @default(false)
+  availability         available_yesorno @default(open)
+  helpTags             String[]          @default([])
+  monthlyCap           Int               @default(5)
+  monthlyAcceptedCount Int               @default(0)
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  user                 user              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([company])
+  @@index([city])
+  @@index([openToReferrals, availability])
+}
+
+model request {
+  id            String        @id @default(uuid())
+  fromStudentId String
+  toAlumnusId   String
+  type          requesttype
+  payloadJson   Json
+  status        requeststatus @default(pending)
+  expiresAt     DateTime
+  respondedAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  fromStudent   user          @relation("StudentSentRequests", fields: [fromStudentId], references: [id], onDelete: Cascade)
+  toAlumnus     user          @relation("AlumnusReceivedRequests", fields: [toAlumnusId], references: [id], onDelete: Cascade)
+  messages      message_hist[]
+  reports       report[]
+
+  @@index([fromStudentId, toAlumnusId, status])
+  @@index([toAlumnusId, status])
+  @@index([status, expiresAt])
+}
+
+model message_hist {
+  id        String   @id @default(uuid())
+  requestId String
+  senderId  String
+  body      String
+  createdAt DateTime @default(now())
+  request   request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  sender    user     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([requestId, createdAt])
+}
+
+model report {
+  id             String       @id @default(uuid())
+  reporterId     String
+  reportedUserId String
+  requestId      String?
+  reason         String
+  status         reportkahaal @default(open)
+  resolvedById   String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  reporter       user         @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser   user         @relation("ReportedUserReports", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  request        request?     @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  resolvedBy     user?        @relation("AdminResolvedReports", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([reportedUserId])
+}
+
+model activity {
+  id           String   @id @default(uuid())
+  userId       String
+  eventType    String
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+  user         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, eventType])
+  @@index([createdAt])
+}
