@@ -1,9 +1,10 @@
 import http from 'http';
 import { Server } from 'socket.io';
 import app from './router_ka_baap';
-import env from './config/env';
+import env, { parseCorsOrigins } from './config/env';
 import prisma from './config/db';
 import redis from './config/redis_ke_listeners';
+import { ensureAdminAccount } from './modules/auth/auth.khalnaayak';
 import { registerchat } from './modules/chat/chat.gateway';
 import { start_exp } from './jobs/kaatil';
 import { startmonthly } from './jobs/resetter';
@@ -13,7 +14,7 @@ const port = env.port;
 const httpserv = http.createServer(app);
 const socketwalavar = new Server(httpserv, {
   cors: {
-    origin: env.corsorigin,
+    origin: parseCorsOrigins(env.corsorigin),
     credentials: true,
   },
 });
@@ -23,6 +24,7 @@ let shutdown = false;
 async function startserv(): Promise<void> {
   await prisma.$connect();
   await redis.connect();
+  await ensureAdminAccount();
 
   registerchat(socketwalavar);
   start_exp();

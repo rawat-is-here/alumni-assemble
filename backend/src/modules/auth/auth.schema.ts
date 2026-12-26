@@ -1,12 +1,16 @@
 import { z } from 'zod';
 import { validation_schemes } from '../../middleware/validate';
+import { linkedinUrlSchema } from '../../utils/validators';
 
 const otpschema = z
   .string()
   .trim()
   .regex(/^\d{6}$/, 'OTP must be a 6-digit code');
 
-const prov_schema = z.enum(['google', 'linkedin']);
+const passwordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters long')
+  .max(128, 'Password must be at most 128 characters long');
 
 const studentSendOtpSchema: validation_schemes = {
   body: z.object({
@@ -15,103 +19,102 @@ const studentSendOtpSchema: validation_schemes = {
 };
 
 const studentVerifyOtpSchema: validation_schemes = {
+  body: z
+    .object({
+      email: z.string().trim().email(),
+      otp: otpschema,
+      name: z.string().trim().min(2).max(100),
+      password: passwordSchema,
+    })
+    .strict(),
+};
+
+const loginSchema: validation_schemes = {
   body: z.object({
-    email: z.string().trim().email(),
-    otp: otpschema,
-    name: z.string().trim().min(2).max(100).optional(),
+    identifier: z.string().trim().min(2).max(150),
+    password: z.string().min(1).max(128),
   }),
 };
 
-const alumniLookupSchema: validation_schemes = {
+const forgotPasswordSchema: validation_schemes = {
+  body: z.object({
+    identifier: z.string().trim().min(2).max(150),
+    channel: z.enum(['college', 'backup']).optional(),
+  }),
+};
+
+const resetPasswordSchema: validation_schemes = {
+  body: z.object({
+    identifier: z.string().trim().min(2).max(150),
+    otp: otpschema,
+    newPassword: passwordSchema,
+  }),
+};
+
+const backupEmailSendOtpSchema: validation_schemes = {
+  body: z.object({
+    email: z.string().trim().email(),
+    currentPassword: z.string().min(1).max(128),
+  }),
+};
+
+const backupEmailVerifySchema: validation_schemes = {
+  body: z.object({
+    email: z.string().trim().email(),
+    otp: otpschema,
+  }),
+};
+
+const graduationSubmitSchema: validation_schemes = {
   body: z
     .object({
-      collegeEmail: z.string().trim().email().optional(),
-      rollNo: z.string().trim().min(2).max(30).optional(),
-      name: z.string().trim().min(2).max(100).optional(),
-      batch: z.coerce.number().int().min(2000).max(2100).optional(),
+      linkedinUrl: linkedinUrlSchema.optional(),
     })
-    .refine(
-      (data) => Boolean(data.collegeEmail || data.rollNo || (data.name && data.batch)),
-      {
-        message: 'Provide collegeEmail, rollNo, or both name and batch',
-      }
-    ),
+    .optional(),
 };
 
 const alumniSendOtpSchema: validation_schemes = {
   body: z.object({
-    recordId: z.string().uuid(),
-    channel: z.enum(['email', 'phone']),
+    email: z.string().trim().email(),
   }),
 };
 
-const alumniVerifyOtpSchema: validation_schemes = {
+const alumniRegisterSchema: validation_schemes = {
   body: z.object({
-    recordId: z.string().uuid(),
-    channel: z.enum(['email', 'phone']),
+    email: z.string().trim().email(),
     otp: otpschema,
+    password: passwordSchema,
+    name: z.string().trim().min(2).max(100),
+    rollNo: z.string().trim().min(2).max(30),
+    batch: z.coerce.number().int().min(2000).max(2100),
+    branch: z.string().trim().min(2).max(20),
+    linkedinUrl: linkedinUrlSchema.optional(),
   }),
 };
 
-const alumniFallbackSchema: validation_schemes = {
-  body: z.object({
-    linkedinCode: z.string().trim().min(1),
-    redirecturl: z.string().trim().url().optional(),
-    rollNo: z.string().trim().min(2).max(30).optional(),
-    name: z.string().trim().min(2).max(100).optional(),
-    batch: z.coerce.number().int().min(2000).max(2100).optional(),
-    branch: z.string().trim().min(2).max(20).optional(),
-    personalEmail: z.string().trim().email().optional(),
-    linkedinUrl: z.string().trim().url().optional(),
-  }),
+const alumniResubmitSchema: validation_schemes = {
+  body: z
+    .object({
+      rollNo: z.string().trim().min(2).max(30).optional(),
+      linkedinUrl: linkedinUrlSchema.optional(),
+    })
+    .optional(),
 };
 
-const oauthUrlSchema: validation_schemes = {
-  params: z.object({
-    provider: prov_schema,
-  }),
-  query: z.object({
-    state: z.string().trim().optional(),
-    redirecturl: z.string().trim().url().optional(),
-  }),
-};
-
-const oauthLoginSchema: validation_schemes = {
-  body: z.object({
-    provider: prov_schema,
-    code: z.string().trim().min(1),
-    redirecturl: z.string().trim().url().optional(),
-  }),
+const linkedinUrlQuerySchema: validation_schemes = {
+  query: z
+    .object({
+      redirecturl: z.string().trim().url().optional(),
+    })
+    .optional(),
 };
 
 const oauthLinkSchema: validation_schemes = {
   body: z.object({
-    provider: prov_schema,
     code: z.string().trim().min(1),
+    state: z.string().trim().min(16),
     redirecturl: z.string().trim().url().optional(),
-    linkedinUrl: z.string().trim().url().optional(),
-  }),
-};
-
-const gradSendOtpSchema: validation_schemes = {
-  body: z.object({
-    personalEmail: z.string().trim().email(),
-    phone: z.string().trim().min(7).max(20),
-  }),
-};
-
-const gradCompleteSchema: validation_schemes = {
-  body: z.object({
-    personalEmail: z.string().trim().email(),
-    emailOtp: otpschema,
-    phone: z.string().trim().min(7).max(20),
-    phoneOtp: otpschema,
-    name: z.string().trim().min(2).max(100).optional(),
-    company: z.string().trim().min(1).max(100).optional(),
-    role: z.string().trim().min(1).max(100).optional(),
-    city: z.string().trim().min(1).max(80).optional(),
-    higherStudies: z.string().trim().min(1).max(100).optional(),
-    linkedinUrl: z.string().trim().url().optional(),
+    linkedinUrl: linkedinUrlSchema.optional(),
   }),
 };
 
@@ -129,25 +132,29 @@ const refreshTokenSchema: validation_schemes = {
 };
 
 const logoutSchema: validation_schemes = {
-  body: z.object({
-    jti: z.string().trim().min(1).optional(),
-  }),
+  body: z
+    .object({
+      jti: z.string().trim().min(1).optional(),
+    })
+    .optional(),
 };
 
 export {
   otpschema,
-  prov_schema,
+  passwordSchema,
   studentSendOtpSchema,
   studentVerifyOtpSchema,
-  alumniLookupSchema,
+  loginSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  backupEmailSendOtpSchema,
+  backupEmailVerifySchema,
+  graduationSubmitSchema,
   alumniSendOtpSchema,
-  alumniVerifyOtpSchema,
-  alumniFallbackSchema,
-  oauthUrlSchema,
-  oauthLoginSchema,
+  alumniRegisterSchema,
+  alumniResubmitSchema,
+  linkedinUrlQuerySchema,
   oauthLinkSchema,
-  gradSendOtpSchema,
-  gradCompleteSchema,
   adminLoginSchema,
   refreshTokenSchema,
   logoutSchema,

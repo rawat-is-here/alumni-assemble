@@ -1,7 +1,7 @@
 import express, { Application, NextFunction, Request, Response } from 'express';
 import cors, { CorsOptions } from 'cors';
 import helmet from 'helmet';
-import env from './config/env';
+import env, { parseCorsOrigins } from './config/env';
 import errorMiddleware from './middleware/error.middleware';
 import { app_ka_error } from './utils/errors';
 import publicRoutes from './modules/public/public.routes';
@@ -15,10 +15,7 @@ import adminRoutes from './modules/admin/admin.routes';
 const rawat_variable: Application = express();
 
 const mai_kisko_dekhu: CorsOptions = {
-  origin:
-    env.corsorigin === '*'
-      ? true
-      : env.corsorigin.split(',').map((origin) => origin.trim()),
+  origin: parseCorsOrigins(env.corsorigin),
   credentials: true,
 };
 

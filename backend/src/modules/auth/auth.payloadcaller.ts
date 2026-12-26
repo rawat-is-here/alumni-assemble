@@ -23,100 +23,103 @@ const studentverifyotp = async (
 ): Promise<void> => {
   try {
     const result = await authService.studentverifyotp(req.body);
-    res.status(200).json({ success: true, data: result });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const alumnisearch = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const result = await authService.alumnisearch(req.body);
-    res.status(200).json({ success: true, data: result });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const alumniotp = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const result = await authService.alumniotp(req.body);
-    res.status(200).json({ success: true, data: result });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const alumniverifyotp = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    const result = await authService.alumniverifyotp(req.body);
-    res.status(200).json({ success: true, data: result });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const alumnifallback = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> => {
-  try {
-    if (!req.file) {
-      throw new bad_error('Verification document file is required');
-    }
-    const result = await authService.alumnifallback({
-      ...req.body,
-      file: req.file,
-    });
     res.status(201).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
 };
 
-const authurl = async (
+const login = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const provider = req.params.provider as 'google' | 'linkedin';
-    const redirecturl =
-      typeof req.query.redirecturl === 'string'
-        ? req.query.redirecturl
-        : undefined;
-    const state = typeof req.query.state === 'string' ? req.query.state : '';
-    const result = await authService.authurl({
-      provider,
-      state,
-      redirecturl,
-    });
+    const result = await authService.login(req.body, req.ip || 'unknown');
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
 };
 
-const oauthlogin = async (
+const forgotPassword = async (
   req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> => {
   try {
-    const result = await authService.oauthlogin(req.body);
+    const result = await authService.forgotPassword(req.body);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resetPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const result = await authService.resetPassword(req.body);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const backupEmailSendOtp = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await authService.backupEmailSendOtp(
+      req.user.id,
+      req.body,
+      req.ip || 'unknown'
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const backupEmailVerify = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await authService.backupEmailVerify(req.user.id, req.body);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const linkedinAuthUrl = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const redirecturl =
+      typeof req.query.redirecturl === 'string'
+        ? req.query.redirecturl
+        : undefined;
+    const result = await authService.linkedinAuthUrl(req.user.id, {
+      redirecturl,
+    });
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -139,7 +142,7 @@ const oauthlink = async (
   }
 };
 
-const gradotp = async (
+const submitGraduation = async (
   req: achi_wali_request,
   res: Response,
   next: NextFunction
@@ -148,14 +151,52 @@ const gradotp = async (
     if (!req.user) {
       throw new unauth_error('Authentication required');
     }
-    const result = await authService.gradotp(req.user.id, req.body);
+    if (!req.file) {
+      throw new bad_error('Degree document file is required');
+    }
+    const result = await authService.submitGraduation(req.user.id, {
+      linkedinUrl: req.body?.linkedinUrl,
+      file: req.file,
+    });
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const alumniSendOtp = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const result = await authService.alumniSendOtp(req.body);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
 };
 
-const graddone = async (
+const alumniRegister = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.file) {
+      throw new bad_error('Degree or old ID document file is required');
+    }
+    const result = await authService.alumniRegister({
+      ...req.body,
+      file: req.file,
+    });
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const alumniResubmit = async (
   req: achi_wali_request,
   res: Response,
   next: NextFunction
@@ -164,8 +205,15 @@ const graddone = async (
     if (!req.user) {
       throw new unauth_error('Authentication required');
     }
-    const result = await authService.graddone(req.user.id, req.body);
-    res.status(200).json({ success: true, data: result });
+    if (!req.file) {
+      throw new bad_error('Degree or old ID document file is required');
+    }
+    const result = await authService.alumniResubmit(req.user.id, {
+      rollNo: req.body?.rollNo,
+      linkedinUrl: req.body?.linkedinUrl,
+      file: req.file,
+    });
+    res.status(201).json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
@@ -232,15 +280,17 @@ const me = async (
 export {
   studetotp,
   studentverifyotp,
-  alumnisearch,
-  alumniotp,
-  alumniverifyotp,
-  alumnifallback,
-  authurl,
-  oauthlogin,
+  login,
+  forgotPassword,
+  resetPassword,
+  backupEmailSendOtp,
+  backupEmailVerify,
+  linkedinAuthUrl,
   oauthlink,
-  gradotp,
-  graddone,
+  submitGraduation,
+  alumniSendOtp,
+  alumniRegister,
+  alumniResubmit,
   adminlogin,
   refresh,
   logout,
