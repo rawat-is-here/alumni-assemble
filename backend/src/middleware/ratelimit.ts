@@ -1,13 +1,56 @@
 import { NextFunction, Response } from 'express';
-import redis from '../config/redis_ke_listeners';
 import { achi_wali_request } from './security_wala';
 import { app_ka_error } from '../utils/errors';
+import { incrAtomicWithTtl } from '../utils/password';
 
 export interface ratelimitopt {
   prefix: string;
   winsecs: number;
   maxreq: number;
+  keyBy?: 'user' | 'identifier' | 'email' | 'ip';
+  ipMaxreq?: number;
 }
+
+const checkRateLimit = async (
+  prefix: string,
+  identifier: string,
+  winsecs: number,
+  maxreq: number
+): Promise<{ allowed: boolean; current: number; remaining: number }> => {
+  const key = `rl:${prefix}:${identifier}`;
+  const current = await incrAtomicWithTtl(key, winsecs);
+  return {
+    allowed: current <= maxreq,
+    current,
+    remaining: Math.max(0, maxreq - current),
+  };
+};
+
+const extractAccountKey = (
+  req: achi_wali_request,
+  keyBy: ratelimitopt['keyBy']
+): string | null => {
+  if (keyBy === 'user') {
+    return req.user?.id || null;
+  }
+  if (keyBy === 'email') {
+    const bodyEmail =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
+    return bodyEmail || req.user?.id || null;
+  }
+  if (keyBy === 'identifier') {
+    const bodyIdent =
+      typeof req.body?.identifier === 'string'
+        ? req.body.identifier.trim().toLowerCase()
+        : typeof req.body?.email === 'string'
+          ? req.body.email.trim().toLowerCase()
+          : '';
+    return bodyIdent || req.user?.id || null;
+  }
+  return null;
+};
 
 const create_rate = (options: ratelimitopt) => {
   return async (
@@ -16,21 +59,73 @@ const create_rate = (options: ratelimitopt) => {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const identifier = req.user?.id || req.ip || 'unknown';
-      const key = `rl:${options.prefix}:${identifier}`;
-      const current = await redis.incr(key);
+      const ip = req.ip || 'unknown';
+      const keyBy = options.keyBy || 'user';
 
-      if (current === 1) {
-        await redis.expire(key, options.winsecs);
+      if (keyBy !== 'ip') {
+        const accountId = extractAccountKey(req, keyBy);
+        if (accountId) {
+          const acctCheck = await checkRateLimit(
+            options.prefix,
+            accountId,
+            options.winsecs,
+            options.maxreq
+          );
+          res.setHeader('X-RateLimit-Limit', String(options.maxreq));
+          res.setHeader('X-RateLimit-Remaining', String(acctCheck.remaining));
+
+          if (!acctCheck.allowed) {
+            next(
+              new app_ka_error('Too many requests, please try again later', 429)
+            );
+            return;
+          }
+        }
+
+        if (options.ipMaxreq !== undefined) {
+          const ipCheck = await checkRateLimit(
+            `${options.prefix}:ip`,
+            ip,
+            options.winsecs,
+            options.ipMaxreq
+          );
+          if (!ipCheck.allowed) {
+            next(
+              new app_ka_error('Too many requests, please try again later', 429)
+            );
+            return;
+          }
+        } else if (!accountId) {
+          const fallback = await checkRateLimit(
+            `${options.prefix}:ip`,
+            ip,
+            options.winsecs,
+            options.maxreq
+          );
+          res.setHeader('X-RateLimit-Limit', String(options.maxreq));
+          res.setHeader('X-RateLimit-Remaining', String(fallback.remaining));
+          if (!fallback.allowed) {
+            next(
+              new app_ka_error('Too many requests, please try again later', 429)
+            );
+            return;
+          }
+        }
+
+        next();
+        return;
       }
 
-      res.setHeader('X-RateLimit-Limit', String(options.maxreq));
-      res.setHeader(
-        'X-RateLimit-Remaining',
-        String(Math.max(0, options.maxreq - current))
+      const ipCheck = await checkRateLimit(
+        options.prefix,
+        ip,
+        options.winsecs,
+        options.maxreq
       );
+      res.setHeader('X-RateLimit-Limit', String(options.maxreq));
+      res.setHeader('X-RateLimit-Remaining', String(ipCheck.remaining));
 
-      if (current > options.maxreq) {
+      if (!ipCheck.allowed) {
         next(new app_ka_error('Too many requests, please try again later', 429));
         return;
       }
@@ -42,23 +137,51 @@ const create_rate = (options: ratelimitopt) => {
   };
 };
 
+// Strict per-email/account limits, loose per-IP limits for shared campus Wi-Fi NAT
 const otp_rate_limit = create_rate({
   prefix: 'otp',
   winsecs: 600,
   maxreq: 5,
+  keyBy: 'identifier',
+  ipMaxreq: 100,
 });
 
 const auth_rate_limit = create_rate({
   prefix: 'auth',
   winsecs: 900,
   maxreq: 20,
+  keyBy: 'identifier',
+  ipMaxreq: 200,
 });
 
 const req_rate = create_rate({
   prefix: 'request',
   winsecs: 3600,
   maxreq: 15,
+  keyBy: 'user',
 });
 
-export { create_rate, otp_rate_limit, auth_rate_limit, req_rate };
+const msg_rate = create_rate({
+  prefix: 'msg',
+  winsecs: 60,
+  maxreq: 30,
+  keyBy: 'user',
+});
+
+const ai_precheck_rate = create_rate({
+  prefix: 'ai_precheck',
+  winsecs: 3600,
+  maxreq: 10,
+  keyBy: 'user',
+});
+
+export {
+  checkRateLimit,
+  create_rate,
+  otp_rate_limit,
+  auth_rate_limit,
+  req_rate,
+  msg_rate,
+  ai_precheck_rate,
+};
 export default create_rate;

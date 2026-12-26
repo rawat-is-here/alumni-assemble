@@ -14,20 +14,14 @@ const env_scheme = z.object({
   jwtrefreshexpiresin: z.string().default('7d'),
   corsorigin: z.string().default('http://localhost:8081'),
   collegeemaildomain: z.string().default('iiitn.ac.in'),
+  ADMIN_EMAIL: z.string().trim().email().or(z.literal('')).default(''),
   emailapikey: z.string().default(''),
   emailfrom: z.string().default('noreply@iiitn.ac.in'),
-  smsapikey: z.string().default(''),
-  smssenderid: z.string().default(''),
   s3endpoint: z.string().default(''),
   s3region: z.string().default('auto'),
   s3bucket: z.string().default(''),
   s3accesskeyid: z.string().default(''),
   s3secretaccesskey: z.string().default(''),
-  googleclientid: z.string().default(''),
-  googleclientsecret: z.string().default(''),
-  googlecallbackurl: z
-    .string()
-    .default('http://localhost:5000/api/auth/google/callback'),
   linkedinclientid: z.string().default(''),
   linkedinclientsecret: z.string().default(''),
   linkedincallbackurl: z
@@ -49,4 +43,15 @@ if (!parsed_env.success) {
 
 const env = parsed_env.data;
 
+const parseCorsOrigins = (raw: string): true | string[] => {
+  if (raw.trim() === '*') {
+    return true;
+  }
+  return raw
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+};
+
+export { parseCorsOrigins };
 export default env;

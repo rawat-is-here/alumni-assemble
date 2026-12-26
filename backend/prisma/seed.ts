@@ -1,11 +1,22 @@
 import { available_yesorno, user_daayitwa, verify } from '@prisma/client';
 import prisma from '../src/config/db';
+import { hashPassword } from '../src/utils/password';
+
+const isProduction =
+  process.env.nodeenv === 'production' ||
+  process.env.NODE_ENV === 'production';
+
+if (isProduction) {
+  console.error('Refusing to run seed script in production.');
+  process.exit(1);
+}
 
 const admin_waale = [
   {
     name: 'TNP Admin',
     collegeEmail: 'tnpadmin@iiitn.ac.in',
     personalEmail: 'tnpadmin.seed@example.com',
+    backupEmailVerified: true,
     role: user_daayitwa.admin,
     verificationStatus: verify.verified,
   },
@@ -40,10 +51,10 @@ const alumni_rats = [
     branch: 'CSE',
     collegeEmail: 'bt20cse012@iiitn.ac.in',
     personalEmail: 'rohan.deshmukh.seed@example.com',
+    backupEmailVerified: true,
     phone: '+919000000001',
     role: user_daayitwa.guzrahuastudent,
     verificationStatus: verify.verified,
-    graduationCheckoutDone: true,
     profile: {
       company: 'Google',
       role: 'Software Engineer',
@@ -51,7 +62,11 @@ const alumni_rats = [
       linkedinUrl: 'https://www.linkedin.com/in/rohan-deshmukh-seed',
       openToReferrals: true,
       availability: available_yesorno.open,
-      helpTags: ['DSA', 'Backend', 'Referrals', 'Resume Review'],
+      helpTags: [
+        'Resume Reviews',
+        'Placement Preparation',
+        'Open for Hiring',
+      ],
       monthlyCap: 5,
     },
   },
@@ -62,10 +77,10 @@ const alumni_rats = [
     branch: 'CSE',
     collegeEmail: 'bt19cse045@iiitn.ac.in',
     personalEmail: 'ananya.kulkarni.seed@example.com',
+    backupEmailVerified: true,
     phone: '+919000000002',
     role: user_daayitwa.guzrahuastudent,
     verificationStatus: verify.verified,
-    graduationCheckoutDone: true,
     profile: {
       company: 'Microsoft',
       role: 'SDE-2',
@@ -74,34 +89,26 @@ const alumni_rats = [
       linkedinUrl: 'https://www.linkedin.com/in/ananya-kulkarni-seed',
       openToReferrals: true,
       availability: available_yesorno.open,
-      helpTags: ['System Design', 'Mock Interview', 'MS Abroad'],
+      helpTags: [
+        'Higher Studies',
+        'Domain / Career Switch',
+        'Startups & Entrepreneurship',
+      ],
       monthlyCap: 4,
     },
   },
 ];
 
-const multiple_recrats = [
-  {
-    rollNo: 'BT20CSE012',
-    name: 'Rohan Deshmukh',
-    batch: 2024,
-    branch: 'CSE',
-    cmail: 'rohan.deshmukh.seed@example.com',
-    cphone: '+919000000001',
-    multipleid: 'seed-batch-2024',
-  },
-  {
-    rollNo: 'BT21CSE033',
-    name: 'Kabir Mehta',
-    batch: 2025,
-    branch: 'CSE',
-    cmail: 'kabir.mehta.seed@example.com',
-    cphone: '+919000000003',
-    multipleid: 'seed-batch-2025',
-  },
-];
-
 async function seeddb(): Promise<void> {
+  if (
+    process.env.nodeenv === 'production' ||
+    process.env.NODE_ENV === 'production'
+  ) {
+    throw new Error('Seed script must never run in production.');
+  }
+
+  const devPasswordHash = await hashPassword('DevSeed@123');
+
   for (const admin of admin_waale) {
     await prisma.user.upsert({
       where: { collegeEmail: admin.collegeEmail },
@@ -113,8 +120,8 @@ async function seeddb(): Promise<void> {
   for (const stu of student_rats) {
     await prisma.user.upsert({
       where: { collegeEmail: stu.collegeEmail },
-      update: stu,
-      create: stu,
+      update: { ...stu, passwordHash: devPasswordHash },
+      create: { ...stu, passwordHash: devPasswordHash },
     });
   }
 
@@ -122,8 +129,8 @@ async function seeddb(): Promise<void> {
     const { profile, ...userData } = alum;
     const savedUser = await prisma.user.upsert({
       where: { personalEmail: userData.personalEmail },
-      update: userData,
-      create: userData,
+      update: { ...userData, passwordHash: devPasswordHash },
+      create: { ...userData, passwordHash: devPasswordHash },
     });
 
     await prisma.alumni_profile.upsert({
@@ -136,15 +143,7 @@ async function seeddb(): Promise<void> {
     });
   }
 
-  for (const rec of multiple_recrats) {
-    await prisma.recordimp.upsert({
-      where: { rollNo: rec.rollNo },
-      update: rec,
-      create: rec,
-    });
-  }
-
-  console.log('Database seeded successfully');
+  console.log('Database seeded successfully (development only)');
 }
 
 seeddb()

@@ -3,7 +3,7 @@ import { user_daayitwa } from '@prisma/client';
 import auth_ka_middlemanware from '../../middleware/security_wala';
 import roleMiddleware from '../../middleware/role';
 import validate_middleware from '../../middleware/validate';
-import { req_rate } from '../../middleware/ratelimit';
+import { ai_precheck_rate, req_rate } from '../../middleware/ratelimit';
 import {
   accept,
   createreq,
@@ -41,6 +41,7 @@ req_router.use(auth_ka_middlemanware);
 req_router.post(
   request_raaste.precheck,
   student_guard,
+  ai_precheck_rate,
   validate_middleware(precheckSchema),
   precheck
 );

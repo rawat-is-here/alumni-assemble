@@ -1,13 +1,37 @@
 import { Prisma, requeststatus } from '@prisma/client';
 import { Server } from 'socket.io';
 import prisma from '../../config/db';
-import { bad_error, forb_erorr, notf_error } from '../../utils/errors';
-import { deletespam } from '../../ai/spam_dhundh';
+import {
+  app_ka_error,
+  bad_error,
+  forb_erorr,
+  notf_error,
+} from '../../utils/errors';
+import { fromRequestType } from '../../utils/topics';
+import { localSpamCheck } from '../../ai/spam_dhundh';
+import { checkRateLimit } from '../../middleware/ratelimit';
 
 let sendmessnew_emitter: Server | null = null;
 
 const bindSocketServer = (io: Server): void => {
   sendmessnew_emitter = io;
+};
+
+const evictUsersFromChatRooms = (
+  requestIds: string[],
+  userIds: string[]
+): void => {
+  if (!sendmessnew_emitter || requestIds.length === 0 || userIds.length === 0) {
+    return;
+  }
+
+  for (const userId of userIds) {
+    for (const requestId of requestIds) {
+      sendmessnew_emitter
+        .in(`user:${userId}`)
+        .socketsLeave(`chat:${requestId}`);
+    }
+  }
 };
 
 const chat_ok = async (userId: string, requestId: string) => {
@@ -37,6 +61,20 @@ const chat_ok = async (userId: string, requestId: string) => {
 
   if (found.fromStudent.isSuspended || found.toAlumnus.isSuspended) {
     throw new forb_erorr('Conversation is unavailable due to account suspension');
+  }
+
+  const activeBlock = await prisma.block.findFirst({
+    where: {
+      OR: [
+        { blockerId: found.fromStudentId, blockedId: found.toAlumnusId },
+        { blockerId: found.toAlumnusId, blockedId: found.fromStudentId },
+      ],
+    },
+    select: { id: true },
+  });
+
+  if (activeBlock) {
+    throw new forb_erorr('Conversation is unavailable due to a block');
   }
 
   return found;
@@ -89,7 +127,7 @@ const listconv = async (userId: string) => {
 
   return conversations.map(({ messages, ...conv }) => ({
     id: conv.id,
-    type: conv.type,
+    type: fromRequestType(conv.type),
     updatedAt: conv.updatedAt,
     fromStudent: conv.fromStudent,
     toAlumnus: conv.toAlumnus,
@@ -137,12 +175,22 @@ const sendmess = async (
 ) => {
   await chat_ok(userId, requestId);
 
+  // Shared 30/minute per-user limit for BOTH REST and Socket.io chat messages
+  const rate = await checkRateLimit('msg', userId, 60, 30);
+  if (!rate.allowed) {
+    throw new app_ka_error(
+      'Too many messages sent. Limit is 30 messages per minute.',
+      429
+    );
+  }
+
   const trimmed = body.trim();
   if (!trimmed) {
     throw new bad_error('Message body cannot be empty');
   }
 
-  const chatspamres = await deletespam(userId, trimmed);
+  // Local spam rules only — never call an external AI for chat messages
+  const chatspamres = await localSpamCheck(userId, trimmed);
   if (chatspamres.flag) {
     await prisma.activity.create({
       data: {
@@ -192,4 +240,11 @@ const sendmess = async (
   return savedMessage;
 };
 
-export { bindSocketServer, chat_ok, listconv, getmess, sendmess };
+export {
+  bindSocketServer,
+  evictUsersFromChatRooms,
+  chat_ok,
+  listconv,
+  getmess,
+  sendmess,
+};

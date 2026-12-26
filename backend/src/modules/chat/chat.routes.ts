@@ -4,6 +4,7 @@ import { z } from 'zod';
 import auth_ka_middlemanware from '../../middleware/security_wala';
 import roleMiddleware from '../../middleware/role';
 import validate_middleware from '../../middleware/validate';
+import { msg_rate } from '../../middleware/ratelimit';
 import { getmess, listconv, sendmess } from './chat.caller';
 
 const chatrouter = Router();
@@ -41,6 +42,7 @@ chatrouter.get(
 chatrouter.post(
   chatraaste.sendmess,
   participant_rakshaa,
+  msg_rate,
   validate_middleware({
     params: z.object({
       requestId: z.string().uuid(),

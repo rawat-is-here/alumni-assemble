@@ -31,7 +31,10 @@ const run_sweep = async (): Promise<number> => {
         id: { in: expiredRequests.map((r) => r.id) },
         status: requeststatus.pending,
       },
-      data: { status: requeststatus.expired },
+      data: {
+        status: requeststatus.expired,
+        respondedAt: now,
+      },
     });
 
     await tx.activity.createMany({

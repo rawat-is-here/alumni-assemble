@@ -5,19 +5,23 @@ import roleMiddleware from '../../middleware/role';
 import validate_middleware from '../../middleware/validate';
 import { upload_csv_middleware } from '../../middleware/upload';
 import {
+  getReportChat,
   importBatchCsv,
   listReports,
   listVerifications,
   resolveReport,
   reviewVerification,
+  setUserBackupEmail,
   suspendUser,
 } from './admin.caller';
 import {
+  getReportChatSchema,
   importBatchCsvSchema,
   listReportsSchema,
   listVerificationsSchema,
   resolveReportSchema,
   reviewVerificationSchema,
+  setUserBackupEmailSchema,
   suspendUserSchema,
 } from './admin.schema';
 
@@ -30,8 +34,10 @@ const admitraaste = {
   listVerifications: '/verifications',
   reviewVerification: '/verifications/:id/review',
   listReports: '/reports',
+  getReportChat: '/reports/:id/chat',
   resolveReport: '/reports/:id/resolve',
   suspendUser: '/users/:id/suspend',
+  setUserBackupEmail: '/users/:id/backup-email',
 };
 
 admin_router.use(auth_ka_middlemanware, adminguard);
@@ -61,6 +67,12 @@ admin_router.get(
   listReports
 );
 
+admin_router.get(
+  admitraaste.getReportChat,
+  validate_middleware(getReportChatSchema),
+  getReportChat
+);
+
 admin_router.patch(
   admitraaste.resolveReport,
   validate_middleware(resolveReportSchema),
@@ -71,6 +83,12 @@ admin_router.patch(
   admitraaste.suspendUser,
   validate_middleware(suspendUserSchema),
   suspendUser
+);
+
+admin_router.patch(
+  admitraaste.setUserBackupEmail,
+  validate_middleware(setUserBackupEmailSchema),
+  setUserBackupEmail
 );
 
 export default admin_router;

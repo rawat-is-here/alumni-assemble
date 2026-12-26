@@ -42,6 +42,7 @@ const auth_ka_middlemanware = async (
         isSuspended: true,
         rollNo: true,
         batch: true,
+        tokenVersion: true,
       },
     });
 
@@ -53,7 +54,18 @@ const auth_ka_middlemanware = async (
       throw new forb_erorr('Account is suspended');
     }
 
-    req.user = currentUSer;
+    if ((tokenPLoad.tv ?? 0) !== (currentUSer.tokenVersion ?? 0)) {
+      throw new unauth_error('Session has been revoked, please log in again');
+    }
+
+    req.user = {
+      id: currentUSer.id,
+      role: currentUSer.role,
+      verificationStatus: currentUSer.verificationStatus,
+      isSuspended: currentUSer.isSuspended,
+      rollNo: currentUSer.rollNo,
+      batch: currentUSer.batch,
+    };
     next();
   } catch (error) {
     next(error);

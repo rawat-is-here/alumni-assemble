@@ -56,12 +56,28 @@ const resolveReportSchema: validation_schemes = {
   }),
 };
 
+const getReportChatSchema: validation_schemes = {
+  params: z.object({
+    id: z.string().uuid(),
+  }),
+};
+
 const suspendUserSchema: validation_schemes = {
   params: z.object({
     id: z.string().uuid(),
   }),
   body: z.object({
     isSuspended: z.boolean(),
+    reason: z.string().trim().max(500).optional(),
+  }),
+};
+
+const setUserBackupEmailSchema: validation_schemes = {
+  params: z.object({
+    id: z.string().uuid(),
+  }),
+  body: z.object({
+    backupEmail: z.string().trim().email(),
     reason: z.string().trim().max(500).optional(),
   }),
 };
@@ -73,5 +89,7 @@ export {
   reviewVerificationSchema,
   listReportsSchema,
   resolveReportSchema,
+  getReportChatSchema,
   suspendUserSchema,
+  setUserBackupEmailSchema,
 };

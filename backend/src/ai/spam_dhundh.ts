@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import AIclient, { AIhaikinahi, AIwala } from '../config/ai';
-import redis from '../config/redis_ke_listeners';
+import { incrAtomicWithTtl } from '../utils/password';
 
 export interface spam_result {
   flag: boolean;
@@ -28,11 +28,7 @@ const checkflood = async (
 
   const digest = crypto.createHash('sha256').update(normalized).digest('hex');
   const key = `flood:${senderId}:${digest}`;
-  const count = await redis.incr(key);
-
-  if (count === 1) {
-    await redis.expire(key, 3600);
-  }
+  const count = await incrAtomicWithTtl(key, 3600);
 
   return count >= 3;
 };
@@ -70,7 +66,8 @@ const spamcheck = (text: string, isFlood: boolean): spam_result => {
   };
 };
 
-const deletespam = async (
+// Local spam rules only (never calls external AI) — used for chat messages
+const localSpamCheck = async (
   senderId: string,
   text: string
 ): Promise<spam_result> => {
@@ -81,7 +78,14 @@ const deletespam = async (
     isFlood = false;
   }
 
-  const heuristic = spamcheck(text, isFlood);
+  return spamcheck(text, isFlood);
+};
+
+const deletespam = async (
+  senderId: string,
+  text: string
+): Promise<spam_result> => {
+  const heuristic = await localSpamCheck(senderId, text);
 
   if (!AIhaikinahi || !AIclient) {
     return heuristic;
@@ -129,11 +133,11 @@ const deletespam = async (
       flag: Boolean(parsed.flag) || heuristic.flag || combinedScore >= 0.7,
       spamscore: Number(combinedScore.toFixed(2)),
       reason: combinedReasons,
-      checkflood: isFlood,
+      checkflood: heuristic.checkflood,
     };
   } catch {
     return heuristic;
   }
 };
 
-export { spam_prompt, checkflood, spamcheck, deletespam };
+export { spam_prompt, checkflood, spamcheck, localSpamCheck, deletespam };
