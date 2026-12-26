@@ -27,10 +27,12 @@ enum available_yesorno {
 }
 
 enum requesttype {
-  referral
-  resume
-  mock
-  advice
+  resume_reviews            @map("Resume Reviews")
+  placement_preparation     @map("Placement Preparation")
+  higher_studies            @map("Higher Studies")
+  startups_entrepreneurship @map("Startups & Entrepreneurship")
+  open_for_hiring           @map("Open for Hiring")
+  domain_career_switch      @map("Domain / Career Switch")
 }
 
 enum requeststatus {
@@ -54,27 +56,30 @@ model user {
   rollNo                 String?              @unique
   batch                  Int?
   branch                 String?
-  collegeEmail           String?              @unique
-  personalEmail          String?              @unique
-  phone                  String?              @unique
-  googleId               String?              @unique
-  linkedinId             String?              @unique
-  role                   user_daayitwa        @default(student)
-  verificationStatus     verify               @default(unverified)
-  isSuspended            Boolean              @default(false)
-  graduationCheckoutDone Boolean              @default(false)
-  createdAt              DateTime             @default(now())
-  updatedAt              DateTime             @updatedAt
-  alumniProfile          alumni_profile?
-  submissions            submission_onboard[] @relation("UserSubmissions")
-  reviewedSubmissions    submission_onboard[] @relation("AdminReviewedSubmissions")
-  sentRequests           request[]            @relation("StudentSentRequests")
-  receivedRequests       request[]            @relation("AlumnusReceivedRequests")
-  messages               message_hist[]
-  reportsFiled           report[]             @relation("ReporterReports")
-  reportsReceived        report[]             @relation("ReportedUserReports")
-  reportsResolved        report[]             @relation("AdminResolvedReports")
-  activities             activity[]
+  collegeEmail        String?              @unique
+  personalEmail       String?              @unique
+  backupEmailVerified Boolean              @default(false)
+  phone               String?              @unique
+  passwordHash        String?
+  tokenVersion        Int                  @default(0)
+  linkedinId          String?              @unique
+  role                user_daayitwa        @default(student)
+  verificationStatus  verify               @default(unverified)
+  isSuspended         Boolean              @default(false)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  alumniProfile       alumni_profile?
+  submissions         submission_onboard[] @relation("UserSubmissions")
+  reviewedSubmissions submission_onboard[] @relation("AdminReviewedSubmissions")
+  sentRequests        request[]            @relation("StudentSentRequests")
+  receivedRequests    request[]            @relation("AlumnusReceivedRequests")
+  messages            message_hist[]
+  reportsFiled        report[]             @relation("ReporterReports")
+  reportsReceived     report[]             @relation("ReportedUserReports")
+  reportsResolved     report[]             @relation("AdminResolvedReports")
+  blocksFiled         block[]              @relation("UserBlocksFiled")
+  blocksReceived      block[]              @relation("UserBlocksReceived")
+  activities          activity[]
 
   @@index([batch])
   @@index([role, verificationStatus])
@@ -100,7 +105,9 @@ model submission_onboard {
   id              String    @id @default(uuid())
   userId          String
   dockey          String
-  linkedinurl     String
+  linkedinurl     String?
+  claimedRollNo   String?
+  submissionType  String    @default("alumni_signup")
   aijson          Json?
   status          verify    @default(pending)
   rejectionReason String?
@@ -113,6 +120,7 @@ model submission_onboard {
 
   @@index([userId])
   @@index([status])
+  @@index([claimedRollNo])
 }
 
 model alumni_profile {
@@ -154,8 +162,22 @@ model request {
   reports       report[]
 
   @@index([fromStudentId, toAlumnusId, status])
+  @@index([fromStudentId, toAlumnusId, status, respondedAt])
+  @@index([fromStudentId, toAlumnusId, status, expiresAt])
   @@index([toAlumnusId, status])
   @@index([status, expiresAt])
+}
+
+model block {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   user     @relation("UserBlocksFiled", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   user     @relation("UserBlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model message_hist {
