@@ -8,6 +8,7 @@ import { unauth_error } from './errors';
 export interface jwtpload {
   userId: string;
   role: user_daayitwa;
+  tv?: number;
   jti?: string;
 }
 
@@ -19,9 +20,17 @@ const jwt_ka_raaz = {
 };
 
 const sign_token = (payload: Omit<jwtpload, 'jti'>): string => {
-  return jwt.sign(payload, jwt_ka_raaz.accessSecret, {
-    expiresIn: jwt_ka_raaz.accessExpiresIn,
-  });
+  return jwt.sign(
+    {
+      userId: payload.userId,
+      role: payload.role,
+      tv: payload.tv ?? 0,
+    },
+    jwt_ka_raaz.accessSecret,
+    {
+      expiresIn: jwt_ka_raaz.accessExpiresIn,
+    }
+  );
 };
 
 const refresh_token = async (
@@ -29,7 +38,12 @@ const refresh_token = async (
 ): Promise<string> => {
   const jti = crypto.randomUUID();
   const token = jwt.sign(
-    { userId: payload.userId, role: payload.role, jti },
+    {
+      userId: payload.userId,
+      role: payload.role,
+      tv: payload.tv ?? 0,
+      jti,
+    },
     jwt_ka_raaz.refreshSecret,
     { expiresIn: jwt_ka_raaz.refreshExpiresIn }
   );
@@ -63,10 +77,7 @@ const verify_token = (token: string): jwtpload => {
   }
 };
 
-const rotate_token = async (
-  token: string
-): Promise<{ accessToken: string; refreshToken: string }> => {
-  let decoded: jwtpload;
+const verify_refresh_token = (token: string): jwtpload => {
   try {
     const verified = jwt.verify(token, jwt_ka_raaz.refreshSecret);
     if (
@@ -78,16 +89,30 @@ const rotate_token = async (
     ) {
       throw new unauth_error('Invalid refresh token payload');
     }
-    decoded = verified as jwtpload;
+    return verified as jwtpload;
   } catch (error) {
     if (error instanceof unauth_error) {
       throw error;
     }
     throw new unauth_error('Invalid or expired refresh token');
   }
+};
+
+const rotate_token = async (
+  token: string,
+  expectedTokenVersion?: number
+): Promise<{ accessToken: string; refreshToken: string; userId: string }> => {
+  const decoded = verify_refresh_token(token);
 
   if (!decoded.jti) {
     throw new unauth_error('Invalid refresh token identifier');
+  }
+
+  if (
+    expectedTokenVersion !== undefined &&
+    (decoded.tv ?? 0) !== expectedTokenVersion
+  ) {
+    throw new unauth_error('Refresh token has been revoked');
   }
 
   const key = `refresh:${decoded.userId}:${decoded.jti}`;
@@ -98,16 +123,19 @@ const rotate_token = async (
 
   await redis.del(key);
 
+  const tv = expectedTokenVersion ?? decoded.tv ?? 0;
   const accessToken = sign_token({
     userId: decoded.userId,
     role: decoded.role,
+    tv,
   });
   const refreshToken = await refresh_token({
     userId: decoded.userId,
     role: decoded.role,
+    tv,
   });
 
-  return { accessToken, refreshToken };
+  return { accessToken, refreshToken, userId: decoded.userId };
 };
 
 const revoke_token = async (userId: string, jti?: string): Promise<void> => {
@@ -127,6 +155,7 @@ export {
   sign_token,
   refresh_token,
   verify_token,
+  verify_refresh_token,
   rotate_token,
   revoke_token,
 };
