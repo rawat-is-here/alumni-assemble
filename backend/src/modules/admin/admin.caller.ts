@@ -72,6 +72,25 @@ const listReports = async (
   }
 };
 
+const getReportChat = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await adminService.getReportChat(
+      req.user.id,
+      String(req.params.id)
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const resolveReport = async (
   req: achi_wali_request,
   res: Response,
@@ -112,11 +131,33 @@ const suspendUser = async (
   }
 };
 
+const setUserBackupEmail = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await adminService.setUserBackupEmail(
+      req.user.id,
+      String(req.params.id),
+      req.body
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export {
   importBatchCsv,
   listVerifications,
   reviewVerification,
   listReports,
+  getReportChat,
   resolveReport,
   suspendUser,
+  setUserBackupEmail,
 };

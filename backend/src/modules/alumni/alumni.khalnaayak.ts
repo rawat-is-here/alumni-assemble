@@ -5,7 +5,7 @@ import {
   verify,
 } from '@prisma/client';
 import prisma from '../../config/db';
-import { notf_error } from '../../utils/errors';
+import { forb_erorr, notf_error } from '../../utils/errors';
 
 export interface dirfilters {
   q?: string;
@@ -24,7 +24,6 @@ export interface dirfilters {
 const alumni_select = {
   id: true,
   name: true,
-  rollNo: true,
   batch: true,
   branch: true,
   alumniProfile: {
@@ -180,11 +179,20 @@ const updateprofile = async (
     openToReferrals?: boolean;
   }
 ) => {
-  if (input.name?.trim()) {
-    await prisma.user.update({
+  if (input.name !== undefined) {
+    const existingUser = await prisma.user.findUnique({
       where: { id: userId },
-      data: { name: input.name.trim() },
+      select: { verificationStatus: true },
     });
+    if (existingUser?.verificationStatus === verify.verified) {
+      throw new forb_erorr('Verified users cannot change their name');
+    }
+    if (input.name.trim()) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { name: input.name.trim() },
+      });
+    }
   }
 
   const profileData = {
