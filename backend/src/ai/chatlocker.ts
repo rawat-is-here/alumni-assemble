@@ -1,5 +1,6 @@
 import { requesttype } from '@prisma/client';
 import AIclient, { AIhaikinahi, AIwala } from '../config/ai';
+import { fromRequestType } from '../utils/topics';
 
 export interface req_input {
   type: requesttype;
@@ -20,7 +21,7 @@ const coach_prompt = (input: req_input): string => {
   return JSON.stringify({
     instruction:
       'Evaluate this student mentorship/referral request before sending to an alumnus. Reject vague low-effort messages like "hi sir pls refer". Return ONLY JSON with keys: readyornot (boolean), qual_score (number 0 to 1), sugg (array of max 3 short actionable improvement suggestions), suggtags (array of relevant topic tags).',
-    requestType: input.type,
+    requestType: fromRequestType(input.type),
     targetCompany: input.tar_comp || null,
     targetRole: input.tar_role || null,
     seniorHelpTags: input.sen_tags || [],
@@ -50,15 +51,15 @@ const checks = (input: req_input): req_res => {
   }
 
   if (
-    input.type === requesttype.referral &&
+    input.type === requesttype.open_for_hiring &&
     !input.tar_comp &&
     !input.tar_role
   ) {
-    sugg.push('Specify the target company and role or job link for the referral.');
+    sugg.push('Specify the target company and role or job link.');
   }
 
   if (
-    input.type === requesttype.resume &&
+    input.type === requesttype.resume_reviews &&
     !lower.includes('http') &&
     !lower.includes('drive') &&
     !lower.includes('link')
@@ -76,7 +77,7 @@ const checks = (input: req_input): req_res => {
     readyornot: sugg.length === 0,
     qual_score,
     sugg,
-    suggtags: suggtags.length > 0 ? suggtags : [input.type],
+    suggtags: suggtags.length > 0 ? suggtags : [fromRequestType(input.type)],
   };
 };
 
