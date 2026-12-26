@@ -44,13 +44,15 @@ const sock_auth = async (
         role: true,
         verificationStatus: true,
         isSuspended: true,
+        tokenVersion: true,
       },
     });
 
     if (
       !currentUser ||
       currentUser.isSuspended ||
-      currentUser.verificationStatus !== verify.verified
+      currentUser.verificationStatus !== verify.verified ||
+      (payload.tv ?? 0) !== (currentUser.tokenVersion ?? 0)
     ) {
       next(new Error('Unauthorized socket connection'));
       return;
@@ -93,6 +95,7 @@ const registerchat = (io: Server): void => {
             ack({ ok: true });
           }
         } catch (error) {
+          await socket.leave(roomname(requestId));
           if (ack) {
             ack({
               ok: false,
@@ -122,6 +125,13 @@ const registerchat = (io: Server): void => {
             ack({ ok: true, data: saved });
           }
         } catch (error) {
+          if (payload?.requestId) {
+            try {
+              await chat_ok(userId, payload.requestId);
+            } catch {
+              await socket.leave(roomname(payload.requestId));
+            }
+          }
           if (ack) {
             ack({
               ok: false,
@@ -137,15 +147,35 @@ const registerchat = (io: Server): void => {
 
     socket.on(
       'chat:typing',
-      (payload: { requestId: string; isTyping: boolean }) => {
+      async (
+        payload: { requestId: string; isTyping: boolean },
+        ack?: (res: { ok: boolean; error?: string }) => void
+      ) => {
         if (!payload?.requestId) {
           return;
         }
-        socket.to(roomname(payload.requestId)).emit('chat:typing', {
-          requestId: payload.requestId,
-          userId,
-          isTyping: Boolean(payload.isTyping),
-        });
+        try {
+          await chat_ok(userId, payload.requestId);
+          socket.to(roomname(payload.requestId)).emit('chat:typing', {
+            requestId: payload.requestId,
+            userId,
+            isTyping: Boolean(payload.isTyping),
+          });
+          if (ack) {
+            ack({ ok: true });
+          }
+        } catch (error) {
+          await socket.leave(roomname(payload.requestId));
+          if (ack) {
+            ack({
+              ok: false,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : 'Chat access denied',
+            });
+          }
+        }
       }
     );
   });

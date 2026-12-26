@@ -18,4 +18,15 @@ const listMyReportsSchema: validation_schemes = {
   }),
 };
 
-export { report_enum, submitReportSchema, listMyReportsSchema };
+const unblockUserSchema: validation_schemes = {
+  params: z.object({
+    blockedUserId: z.string().uuid(),
+  }),
+};
+
+export {
+  report_enum,
+  submitReportSchema,
+  listMyReportsSchema,
+  unblockUserSchema,
+};

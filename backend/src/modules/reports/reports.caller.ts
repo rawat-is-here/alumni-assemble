@@ -12,7 +12,11 @@ const submitReport = async (
     if (!req.user) {
       throw new unauth_error('Authentication required');
     }
-    const result = await reportsService.submitReport(req.user.id, req.body);
+    const result = await reportsService.submitReport(
+      req.user.id,
+      req.user.role,
+      req.body
+    );
     res.status(201).json({ success: true, data: result });
   } catch (error) {
     next(error);
@@ -35,4 +39,39 @@ const listMyReports = async (
   }
 };
 
-export { submitReport, listMyReports };
+const listMyBlocks = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await reportsService.listMyBlocks(req.user.id);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const unblockUser = async (
+  req: achi_wali_request,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user) {
+      throw new unauth_error('Authentication required');
+    }
+    const result = await reportsService.unblockUser(
+      req.user.id,
+      String(req.params.blockedUserId)
+    );
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export { submitReport, listMyReports, listMyBlocks, unblockUser };
